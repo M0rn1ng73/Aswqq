@@ -1,0 +1,1801 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Лиственный кликер · Землекоп</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            height: 100vh;
+            background: linear-gradient(145deg, #2d1f13 0%, #5f4530 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Текстура земли */
+        body::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: 
+                radial-gradient(circle at 10% 30%, #7b5f3f 2px, transparent 2px),
+                radial-gradient(circle at 90% 70%, #8b6f4f 1px, transparent 2px),
+                radial-gradient(circle at 30% 80%, #5a3e1e 3px, transparent 3px);
+            background-size: 70px 70px;
+            opacity: 0.25;
+            pointer-events: none;
+            animation: shiftGround 90s linear infinite;
+        }
+
+        @keyframes shiftGround {
+            0% { background-position: 0 0; }
+            100% { background-position: 300px 300px; }
+        }
+
+        /* Фоновые частицы */
+        .floating-particles {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 215, 140, 0.2);
+            box-shadow: 0 0 20px rgba(255, 200, 100, 0.4);
+            filter: blur(2px);
+            animation: floatParticle linear infinite;
+        }
+
+        @keyframes floatParticle {
+            0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 0.1; }
+            25% { transform: translate(30px, -20px) rotate(90deg) scale(1.2); opacity: 0.4; }
+            50% { transform: translate(50px, 15px) rotate(180deg) scale(0.9); opacity: 0.2; }
+            75% { transform: translate(15px, 40px) rotate(270deg) scale(1.1); opacity: 0.5; }
+            100% { transform: translate(0, 0) rotate(360deg) scale(1); opacity: 0.1; }
+        }
+
+        /* Главный контейнер */
+        .game-container {
+            width: 100%;
+            max-width: 400px;
+            height: 100vh;
+            max-height: 800px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px 8px 8px 8px;
+            background: rgba(40, 30, 20, 0.25);
+            backdrop-filter: blur(14px);
+            border-radius: 36px 36px 20px 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.9);
+            border: 1px solid #d4a373;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Верхняя панель */
+        .stats {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(30, 20, 10, 0.9);
+            backdrop-filter: blur(10px);
+            padding: 8px 14px;
+            border-radius: 60px;
+            border: 1px solid #e6c9a8;
+            color: #f5e6d3;
+            text-shadow: 2px 2px 0 #3f2e1b;
+            font-weight: bold;
+            font-size: 0.9rem;
+            margin-bottom: 6px;
+            box-shadow: 0 4px 0 #2f1f12;
+        }
+
+        .stats div {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .leaves-count::before {
+            content: '🍃';
+            font-size: 1.3rem;
+            filter: drop-shadow(0 2px 2px gold);
+        }
+
+        .clovers-count::before {
+            content: '🍀';
+            font-size: 1.3rem;
+            filter: drop-shadow(0 2px 2px #a3d0a3);
+        }
+
+        .stats button {
+            background: #9b7658;
+            border: none;
+            color: #fff0d0;
+            padding: 6px 10px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 0.8rem;
+            box-shadow: 0 3px 0 #5d3e2b;
+            transition: 0.08s ease;
+            border: 1px solid #dbb88c;
+            cursor: pointer;
+        }
+
+        .stats button:active {
+            transform: translateY(3px);
+            box-shadow: none;
+        }
+
+        .stats button:disabled {
+            opacity: 0.5;
+            transform: none;
+            box-shadow: 0 3px 0 #5d3e2b;
+            pointer-events: none;
+        }
+
+        /* Кнопка настроек */
+        .settings-btn {
+            background: #7a5d40;
+            border: none;
+            color: #ffeecd;
+            font-size: 1.2rem;
+            padding: 6px 10px;
+            border-radius: 40px;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #4f3a26;
+            line-height: 1;
+            margin-left: 4px;
+        }
+
+        /* Центр с деревом */
+        .tree-area {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            min-height: 150px;
+            margin: 5px 0;
+        }
+
+        .tree {
+            width: 60%;
+            max-width: 200px;
+            cursor: pointer;
+            filter: drop-shadow(0 10px 8px #1a130b);
+            transition: transform 0.06s cubic-bezier(0.2, 1.2, 0.8, 1);
+            border-radius: 40px;
+            object-fit: contain;
+            background: transparent;
+            will-change: transform;
+            position: relative;
+            z-index: 5;
+        }
+
+        .tree:active {
+            transform: scale(0.93);
+        }
+
+        /* Обводка по редкости */
+        .tree.rarity-common { box-shadow: 0 0 15px 3px #9a9a9a, 0 0 30px #ffffff60; }
+        .tree.rarity-rare { box-shadow: 0 0 15px 3px #4d94ff, 0 0 30px #4d94ffb0; }
+        .tree.rarity-epic { box-shadow: 0 0 20px 4px #b266ff, 0 0 40px #b266ffcc; }
+        .tree.rarity-legendary { 
+            box-shadow: 0 0 20px 5px #ffd966, 0 0 40px #ffaa00, 0 0 60px #ff5500;
+            animation: legendaryGlow 2s infinite alternate;
+        }
+        @keyframes legendaryGlow {
+            from { box-shadow: 0 0 20px 5px #ffd966, 0 0 40px #ffaa00, 0 0 60px #ff5500; }
+            to { box-shadow: 0 0 30px 10px #ffeb99, 0 0 60px #ffaa00, 0 0 90px #ff5500; }
+        }
+
+        /* Анимации при клике */
+        #animation-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .click-pop {
+            position: absolute;
+            font-size: 1.8rem;
+            font-weight: 900;
+            color: #fff9c4;
+            text-shadow: 0 0 15px #7d5e3a, 4px 4px 0 #5b3e22;
+            white-space: nowrap;
+            animation: floatUp 0.7s ease-out forwards;
+        }
+
+        .clover-pop {
+            font-size: 2.2rem;
+            filter: drop-shadow(0 0 20px #b3ff9e);
+            color: #e6ffb3;
+            text-shadow: 0 0 30px #76ff03;
+        }
+
+        .leaf-pop {
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            background: url('https://i.pinimg.com/736x/30/9d/1d/309d1d06bc91e15d3fa071c640d89ff0.jpg') no-repeat center/contain;
+            filter: drop-shadow(0 8px 6px #3e2e1a);
+            animation: floatLeaf 0.7s ease-out forwards;
+        }
+
+        @keyframes floatLeaf {
+            0% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+            50% { opacity: 0.9; transform: translateY(-40px) scale(1.2) rotate(15deg); }
+            100% { opacity: 0; transform: translateY(-100px) scale(0.6) rotate(30deg); }
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            70% { opacity: 0.9; transform: translateY(-60px) scale(1.3); }
+            100% { opacity: 0; transform: translateY(-100px) scale(0.5); }
+        }
+
+        /* Модальные окна */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(20, 15, 10, 0.85);
+            backdrop-filter: blur(12px);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: #4f3822;
+            padding: 24px 18px;
+            border-radius: 48px;
+            max-width: 340px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            color: #f5e1c0;
+            border: 3px solid #dbb88c;
+            box-shadow: 0 25px 35px #1f150e;
+            position: relative;
+            text-align: center;
+        }
+
+        .close {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            font-size: 28px;
+            font-weight: bold;
+            color: #d4b48c;
+            cursor: pointer;
+            transition: color 0.1s;
+        }
+        .close:hover { color: white; }
+
+        .modal-content h2, .modal-content h3 {
+            margin-bottom: 15px;
+            color: #ffdba5;
+            text-shadow: 0 2px 0 #5b3e22;
+        }
+
+        /* Список улучшений */
+        .upgrade-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .upgrade-item {
+            background: #5e442a;
+            border-radius: 40px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: #f5e1c0;
+            font-weight: bold;
+            box-shadow: inset 0 -3px 0 #3b2c1a, 0 5px 0 #2b1f12;
+            border: 1px solid #b38b64;
+        }
+
+        .upgrade-info {
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+        }
+
+        .upgrade-info span:first-child {
+            font-size: 1.1rem;
+        }
+
+        .upgrade-info span:last-child {
+            font-size: 0.8rem;
+            color: #e6c9a8;
+        }
+
+        .upgrade-item button {
+            background: #f9d77e;
+            border: none;
+            border-radius: 40px;
+            padding: 8px 16px;
+            font-weight: bold;
+            color: #4f3822;
+            box-shadow: 0 3px 0 #b68b40;
+            transition: 0.05s linear;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .upgrade-item button:active {
+            transform: translateY(4px);
+            box-shadow: none;
+        }
+
+        /* Сетка скинов */
+        .skin-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            justify-content: center;
+            margin: 15px 0;
+        }
+
+        .skin-card {
+            background: #5e442a;
+            border-radius: 30px;
+            padding: 10px 5px;
+            border: 2px solid #b89a7a;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .skin-card.selected {
+            border-color: #f9d77e;
+            background: #755b3a;
+            box-shadow: 0 0 15px gold;
+        }
+
+        .skin-card img {
+            width: 70px;
+            height: 70px;
+            border-radius: 30px;
+            object-fit: cover;
+            background: #5e442a;
+            transition: 0.2s;
+        }
+
+        .skin-card .skin-name {
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+
+        .skin-card .rarity-badge {
+            font-size: 0.6rem;
+            padding: 2px 6px;
+            border-radius: 20px;
+            background: #2b1f12;
+            color: #d4b48c;
+            text-transform: uppercase;
+        }
+
+        .skin-card .skin-price {
+            font-size: 0.8rem;
+            background: #3f2e1b;
+            padding: 3px 8px;
+            border-radius: 20px;
+            color: #ffd966;
+        }
+
+        .skin-card .status {
+            font-size: 0.7rem;
+            color: #d4edc9;
+        }
+
+        .modal-content button:not(.close) {
+            background: #b1d87e;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            margin: 8px 4px;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #6b8f4b;
+            color: #2d2d0a;
+        }
+        .modal-content button:active {
+            transform: translateY(3px);
+            box-shadow: none;
+        }
+
+        /* Уведомления (тосты) */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(60, 35, 20, 0.95);
+            backdrop-filter: blur(8px);
+            color: #ffddbb;
+            padding: 14px 28px;
+            border-radius: 60px;
+            border: 2px solid #d4a373;
+            font-weight: bold;
+            font-size: 1rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.7);
+            z-index: 2000;
+            opacity: 0;
+            transition: opacity 0.2s;
+            pointer-events: auto;
+            cursor: pointer;
+            white-space: nowrap;
+            max-width: 90%;
+        }
+        .toast.show { opacity: 1; }
+
+        /* Подсказка */
+        .tooltip {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(30, 20, 10, 0.9);
+            color: #ffdba5;
+            padding: 10px 20px;
+            border-radius: 40px;
+            border: 1px solid #dbb88c;
+            font-size: 0.9rem;
+            max-width: 80%;
+            text-align: center;
+            z-index: 1500;
+            backdrop-filter: blur(4px);
+            animation: fadeInOut 3s forwards;
+            pointer-events: none;
+        }
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+            15% { opacity: 1; transform: translateX(-50%) translateY(0); }
+            85% { opacity: 1; transform: translateX(-50%) translateY(0); }
+            100% { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+        }
+
+        /* Индикатор загрузки */
+        .loader {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #2d1f13;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10000;
+            transition: opacity 0.5s;
+        }
+        .loader.hide { opacity: 0; pointer-events: none; }
+        .loader .spinner {
+            width: 60px; height: 60px;
+            border: 6px solid #dbb88c;
+            border-top-color: #9b7658;
+            border-radius: 50%;
+            animation: spin 1s infinite linear;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Стили для модального окна мини-игры (увеличенное) */
+        .dig-modal-content {
+            max-width: 400px;
+            width: 95%;
+            padding: 20px 15px;
+        }
+
+        .dig-header {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #ffdba5;
+            text-shadow: 2px 2px 0 #5b3e22;
+            margin-bottom: 10px;
+        }
+
+        #digCanvas {
+            display: block;
+            margin: 10px auto;
+            border: 4px solid #b89a7a;
+            border-radius: 20px;
+            background: #5a3e2a;
+            image-rendering: crisp-edges;
+            image-rendering: pixelated;
+            width: 100%;
+            height: auto;
+            max-width: 300px;
+            touch-action: none;
+        }
+
+        .dig-stats {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            max-width: 300px;
+            margin: 10px auto;
+            font-size: 1.2rem;
+            background: #3f2e1b;
+            padding: 8px;
+            border-radius: 40px;
+            color: #f5e1c0;
+        }
+
+        .shovel-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 15px 0 5px;
+        }
+
+        .shovel-icon {
+            font-size: 4rem; /* эмодзи лопаты */
+            cursor: grab;
+            filter: drop-shadow(0 5px 5px #1f140e);
+            transition: transform 0.1s, opacity 0.3s;
+            touch-action: none;
+            position: relative;
+            z-index: 1000;
+            will-change: left, top;
+        }
+        .shovel-icon:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+        }
+        .shovel-icon.disabled {
+            opacity: 0.5;
+            pointer-events: none;
+            filter: grayscale(100%);
+        }
+
+        .cooldown-timer {
+            font-size: 1.2rem;
+            color: #ffaa66;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+
+        .floating-dig-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10000; /* выше всего */
+        }
+
+        .dig-particle {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: gold;
+            border-radius: 50%;
+            box-shadow: 0 0 15px orange;
+            animation: digParticle 0.6s ease-out forwards;
+        }
+        @keyframes digParticle {
+            0% { opacity: 1; transform: translate(0,0) scale(1); }
+            100% { opacity: 0; transform: translate(0, -30px) scale(2); }
+        }
+
+        .screen-flash {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            animation: flash 0.3s ease-out forwards;
+        }
+        @keyframes flash {
+            0% { background: rgba(255,255,255,0); }
+            20% { background: rgba(255,255,200,0.5); }
+            100% { background: rgba(255,255,255,0); }
+        }
+
+        .screen-flash-green {
+            background: rgba(100,255,100,0.4);
+        }
+        .screen-flash-red {
+            background: rgba(255,100,100,0.4);
+        }
+        .screen-flash-purple {
+            background: rgba(200,100,255,0.4);
+        }
+
+        /* Справка */
+        .help-text {
+            text-align: left;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: #f5e1c0;
+            max-height: 60vh;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+        .help-text p {
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="loader" id="loader"><div class="spinner"></div></div>
+    <div class="floating-particles" id="particles"></div>
+    <div class="sparkles" id="sparkles"></div>
+    <div class="floating-dig-container" id="floatingDigContainer"></div>
+
+    <div class="game-container">
+        <div class="stats">
+            <div class="leaves-count"><span id="leafCount">0</span></div>
+            <div class="clovers-count"><span id="cloverCount">0</span></div>
+            <div class="clicks-count">👆 <span id="clickCount">0</span></div>
+            <div style="display: flex; gap: 4px;">
+                <button id="profileButton">📊</button>
+                <button id="shopButton">🛒</button>
+                <button id="achievementsButton">🏆</button>
+                <button id="digOpenBtn" class="settings-btn">⛏️</button>
+                <button id="settingsButton" class="settings-btn">⚙️</button>
+            </div>
+        </div>
+
+        <div class="tree-area" id="treeArea">
+            <img src="https://img.joomcdn.net/9d00f04c8a65908765af8589adca76d62e680de5_original.jpeg"
+                 alt="волшебное дерево"
+                 class="tree"
+                 id="treeImage">
+            <div id="animation-container"></div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПРОФИЛЯ -->
+    <div id="profileModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>📋 Профиль</h2>
+            <p>🍃 Всего листьев: <span id="totalLeaves">0</span></p>
+            <p>🖱️ Всего кликов: <span id="totalClicks">0</span></p>
+            <p>🍀 Найдено клеверов: <span id="totalClovers">0</span></p>
+            <p>⚙️ Автокликер: <span id="statAutoLevel">0</span></p>
+            <p>🍀 Шанс клевера: <span id="statChance">1%</span></p>
+            <p>💥 Сила клика: <span id="statMultiplier">1</span></p>
+            <p>🌟 Клевер-мастер: <span id="statCloverMaster">0</span> (+<span id="statCloverBonus">0</span>)</p>
+            <p>🏆 Достижения: <span id="achievementCount">0</span>/<span id="totalAchievements">12</span></p>
+            <p>⭐ Престиж: <span id="prestigeLevel">0</span> (бонус x<span id="prestigeBonus">1</span>)</p>
+            <button id="prestigeButton">🌟 Престиж (нужно 50 000 листьев)</button>
+            <button id="closeProfile">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО МАГАЗИНА -->
+    <div id="shopModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>🛒 Магазин</h2>
+            <div class="upgrade-list">
+                <div class="upgrade-item" id="autoClickerShop">
+                    <div class="upgrade-info">
+                        <span>⚙️ Автоклик</span>
+                        <span id="autoLevelShop">Ур.0</span>
+                    </div>
+                    <div>
+                        <span>🍃<span id="autoPriceShop">200</span></span>
+                        <button id="buyAutoBtn">Купить</button>
+                    </div>
+                </div>
+                <div class="upgrade-item" id="cloverChanceShop">
+                    <div class="upgrade-info">
+                        <span>🍀 Шанс</span>
+                        <span id="chanceLevelShop">1%</span>
+                    </div>
+                    <div>
+                        <span>🍃<span id="chancePriceShop">150</span></span>
+                        <button id="buyChanceBtn">Купить</button>
+                    </div>
+                </div>
+                <div class="upgrade-item" id="clickMultiplierShop">
+                    <div class="upgrade-info">
+                        <span>💪 Сила</span>
+                        <span id="multiplierLevelShop">x1</span>
+                    </div>
+                    <div>
+                        <span>🍃<span id="multiplierPriceShop">100</span></span>
+                        <button id="buyMultiplierBtn">Купить</button>
+                    </div>
+                </div>
+                <div class="upgrade-item" id="cloverMasterShop">
+                    <div class="upgrade-info">
+                        <span>🌟 Клевер-мастер</span>
+                        <span id="cloverMasterLevelShop">Ур.0</span>
+                    </div>
+                    <div>
+                        <span>🍃<span id="cloverMasterPriceShop">300</span></span>
+                        <button id="buyCloverMasterBtn">Купить</button>
+                    </div>
+                </div>
+            </div>
+            <h3>🌳 Скины деревьев</h3>
+            <div class="skin-grid" id="skinShopGrid"></div>
+            <button id="closeShop">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ДОСТИЖЕНИЙ -->
+    <div id="achievementsModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>🏆 Достижения</h2>
+            <div id="achievementsList"></div>
+            <button id="closeAchievements">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК -->
+    <div id="settingsModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>⚙️ Настройки</h2>
+            <p><button id="settingsSoundToggle">🔊 Звук: Вкл</button></p>
+            <p><button id="settingsMusicToggle">🎵 Музыка: Вкл</button></p>
+            <p><button id="settingsVibrateToggle">📳 Вибрация: Вкл</button></p>
+            <p><button id="settingsFullscreen">⛶ Полноэкранный режим</button></p>
+            <p><button id="settingsReset" style="background:#b35f5f; color:white;">⚠️ Сбросить игру</button></p>
+            <p><button id="helpButton">❓ О игре</button></p>
+            <p>💾 Автосохранение: каждые 5 минут</p>
+            <button id="closeSettings">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ПОДТВЕРЖДЕНИЯ СБРОСА -->
+    <div id="confirmResetModal" class="modal">
+        <div class="modal-content">
+            <h3>⚠️ Подтверждение</h3>
+            <p>Вы уверены, что хотите сбросить весь прогресс?</p>
+            <button id="confirmResetYes">Да, сбросить</button>
+            <button id="confirmResetNo">Отмена</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО МИНИ-ИГРЫ ЗЕМЛЕКОП -->
+    <div id="digModal" class="modal">
+        <div class="modal-content dig-modal-content">
+            <span class="close">&times;</span>
+            <div class="dig-header">⛏️ ЗЕМЛЕКОП</div>
+            <canvas id="digCanvas" width="300" height="300"></canvas>
+            <div class="dig-stats">
+                <span>🍃 <span id="digEarned">0</span></span>
+                <span>⛏️ <span id="digRemaining">64</span></span>
+            </div>
+            <div class="shovel-wrapper">
+                <div class="shovel-icon" id="shovelIcon">⛏️</div>
+                <div class="cooldown-timer" id="cooldownTimer"></div>
+            </div>
+            <p style="font-size:0.9rem; margin-top:8px;">👇 Возьми лопату и води по земле</p>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО СПРАВКИ -->
+    <div id="helpModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>❓ О игре</h2>
+            <div class="help-text">
+                <p><strong>🍃 Лиственный кликер</strong> — тапай по дереву, собирай листья и открывай улучшения!</p>
+                <p><strong>🌳 Дерево:</strong> каждый клик даёт 1 + сила клика. Случайно выпадает 🍀 клевер (шанс: 2% + уровень шанса), награда: 100 + 50*ур.клевер-мастера. Всё умножается на престиж и бонусы достижений.</p>
+                <p><strong>⚙️ Улучшения:</strong> автокликер (листья каждую секунду), шанс клевера, сила клика, клевер-мастер (увеличивает награду за клевер).</p>
+                <p><strong>⛏️ Землекоп:</strong> мини-игра (кнопка ⛏️). Тащи лопату по полю 8x8. Каждая клетка приносит 1–50 листьев (зависит от престижа). Шанс 1:1500 на реликвию +5000 🍃 (тоже умножается на престиж). После завершения (все клетки вскопаны) — кулдаун 30 сек.</p>
+                <p><strong>🏆 Достижения:</strong> дают листья и постоянные бонусы. Всего 12 штук, включая новые за землекопа: «Копатель» (1000 листьев в землекопе), «Кладоискатель» (3 реликвии), «Трудоголик» (вскопать все клетки за 1 игру).</p>
+                <p><strong>⭐ Престиж:</strong> после 50 000 листьев можно сбросить прогресс с множителем x1.5 за уровень. Награда в землекопе тоже растёт.</p>
+                <p><strong>🎵 Музыка:</strong> лёгкая фоновая мелодия без слов.</p>
+                <p><strong>👆 Советы:</strong> уведомления исчезают по тапу. Используй вибрацию и звук для отдачи.</p>
+            </div>
+            <button id="closeHelp">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ЕЖЕДНЕВНОГО БОНУСА -->
+    <div id="dailyBonusModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>☀️ Ежедневный бонус</h2>
+            <p id="dailyBonusMessage"></p>
+            <button id="claimDailyBonus">Забрать</button>
+        </div>
+    </div>
+
+    <div id="toastMessage" class="toast"></div>
+
+    <!-- Аудиофайлы (встроенные base64) -->
+    <audio id="clickSound" preload="auto" src="data:audio/wav;base64,UklGRlwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAAA8AP8A/gD9APwA+wD6APkA+AD3APYA9QD0APMA8gDxAPAA7wDuAO0A7ADrAOoA6QDoAOcA5gDlAOQA4wDiAOEAA"></audio>
+    <audio id="buySound" preload="auto" src="data:audio/wav;base64,UklGRlwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAAA8AP8A/gD9APwA+wD6APkA+AD3APYA9QD0APMA8gDxAPAA7wDuAO0A7ADrAOoA6QDoAOcA5gDlAOQA4wDiAOEAA"></audio>
+    <audio id="achievementSound" preload="auto" src="data:audio/wav;base64,UklGRlwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAAA8AP8A/gD9APwA+wD6APkA+AD3APYA9QD0APMA8gDxAPAA7wDuAO0A7ADrAOoA6QDoAOcA5gDlAOQA4wDiAOEAA"></audio>
+    <audio id="rareSound" preload="auto" src="data:audio/wav;base64,UklGRlwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAAA8AP8A/gD9APwA+wD6APkA+AD3APYA9QD0APMA8gDxAPAA7wDuAO0A7ADrAOoA6QDoAOcA5gDlAOQA4wDiAOEAA"></audio>
+    <audio id="musicLoop" preload="auto" loop src="data:audio/wav;base64,UklGRlwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAAA8AP8A/gD9APwA+wD6APkA+AD3APYA9QD0APMA8gDxAPAA7wDuAO0A7ADrAOoA6QDoAOcA5gDlAOQA4wDiAOEAA"></audio>
+
+    <script>
+        (function() {
+            // ================== ЗАГРУЗОЧНЫЙ ЭКРАН ==================
+            const loader = document.getElementById('loader');
+            setTimeout(() => loader.classList.add('hide'), 800);
+
+            // ================== ЗВУКИ И МУЗЫКА ==================
+            const clickSound = document.getElementById('clickSound');
+            const buySound = document.getElementById('buySound');
+            const achievementSound = document.getElementById('achievementSound');
+            const rareSound = document.getElementById('rareSound');
+            const musicLoop = document.getElementById('musicLoop');
+
+            let soundEnabled = localStorage.getItem('soundEnabled') !== 'false';
+            let musicEnabled = localStorage.getItem('musicEnabled') !== 'false';
+            let vibrateEnabled = localStorage.getItem('vibrateEnabled') !== 'false';
+
+            function playSound(snd) {
+                if (!soundEnabled) return;
+                snd.currentTime = 0;
+                snd.play().catch(() => {});
+            }
+
+            function playMusic() {
+                if (!musicEnabled) return;
+                musicLoop.volume = 0.3;
+                musicLoop.play().catch(() => {});
+            }
+            function stopMusic() {
+                musicLoop.pause();
+                musicLoop.currentTime = 0;
+            }
+            // Музыка стартует после первого взаимодействия
+            document.addEventListener('touchstart', () => { if (musicEnabled) playMusic(); }, { once: true });
+            document.addEventListener('click', () => { if (musicEnabled) playMusic(); }, { once: true });
+
+            function vibrate() {
+                if (vibrateEnabled && window.navigator && window.navigator.vibrate) {
+                    window.navigator.vibrate(30);
+                }
+            }
+
+            // Визуальные вспышки
+            function flashScreen(type) {
+                const flash = document.createElement('div');
+                flash.className = 'screen-flash';
+                if (type === 'green') flash.classList.add('screen-flash-green');
+                else if (type === 'red') flash.classList.add('screen-flash-red');
+                else if (type === 'purple') flash.classList.add('screen-flash-purple');
+                document.body.appendChild(flash);
+                setTimeout(() => flash.remove(), 300);
+            }
+
+            // ================== ПРЕДЗАГРУЗКА ИЗОБРАЖЕНИЙ ==================
+            const skinImages = [
+                "https://img.joomcdn.net/9d00f04c8a65908765af8589adca76d62e680de5_original.jpeg",
+                "https://avatars.mds.yandex.net/i?id=8b39589c0bd3fb81d857eb5de67bbdf6_l-5350148-images-thumbs&n=13",
+                "https://avatars.mds.yandex.net/i?id=9b9777792f91aacd470bb955f1acedcd_l-5173466-images-thumbs&n=33&w=893&h=1080",
+                "https://avatars.mds.yandex.net/i?id=9245379bd7ac81f6a11573161b3220c8_l-5222025-images-thumbs&n=13",
+                "https://avatars.mds.yandex.net/i?id=233a7d097683277a2fbac9f2903e6c36_l-5233058-images-thumbs&n=13",
+                "https://avatars.mds.yandex.net/i?id=3fc8081ac9703a5682a7a47cf8233802_l-4560943-images-thumbs&n=13",
+                "https://avatars.mds.yandex.net/i?id=5ae1eabfb1824c7a80580494d9e2134f_l-5967468-images-thumbs&n=13"
+            ];
+            skinImages.forEach(src => { new Image().src = src; });
+
+            // ================== СОСТОЯНИЕ ИГРЫ ==================
+            let leaves = 0;
+            let totalLeavesEarned = 0;
+            let clickCount = 0;
+            let cloverFound = 0;
+            let totalDigLeaves = 0;         // всего листьев из землекопа
+            let digRelicsFound = 0;          // сколько реликвий найдено
+
+            let autoClickerLevel = 0;
+            let cloverChanceLevel = 0;
+            let clickMultiplierLevel = 0;
+            let cloverMasterLevel = 0;
+            let prestigeLevel = 0;
+            let prestigeMultiplier = 1;
+
+            // Достижения (12 штук)
+            let achievements = [
+                { id: 'leaf100', name: 'Начинающий', desc: 'Собери 100 листьев', goal: 100, type: 'totalLeaves', rewardLeaves: 50, rewardBonus: 0, completed: false },
+                { id: 'leaf1000', name: 'Садовник', desc: 'Собери 1000 листьев', goal: 1000, type: 'totalLeaves', rewardLeaves: 200, rewardBonus: 0, completed: false },
+                { id: 'leaf10000', name: 'Лесничий', desc: 'Собери 10 000 листьев', goal: 10000, type: 'totalLeaves', rewardLeaves: 500, rewardBonus: 0.1, completed: false },
+                { id: 'clover10', name: 'Удача', desc: 'Найди 10 клеверов', goal: 10, type: 'cloverFound', rewardLeaves: 100, rewardBonus: 0, completed: false },
+                { id: 'clover100', name: 'Везунчик', desc: 'Найди 100 клеверов', goal: 100, type: 'cloverFound', rewardLeaves: 500, rewardBonus: 0.1, completed: false },
+                { id: 'auto5', name: 'Автоматизация', desc: 'Автокликер 5 ур.', goal: 5, type: 'autoLevel', rewardLeaves: 300, rewardBonus: 0, completed: false },
+                { id: 'mult5', name: 'Силач', desc: 'Сила клика 5 ур.', goal: 5, type: 'multLevel', rewardLeaves: 300, rewardBonus: 0, completed: false },
+                { id: 'dig1000', name: 'Копатель', desc: 'Накопай 1000 листьев в землекопе', goal: 1000, type: 'totalDigLeaves', rewardLeaves: 400, rewardBonus: 0, completed: false },
+                { id: 'dig5000', name: 'Шахтёр', desc: 'Накопай 5000 листьев в землекопе', goal: 5000, type: 'totalDigLeaves', rewardLeaves: 1000, rewardBonus: 0.1, completed: false },
+                { id: 'relic3', name: 'Кладоискатель', desc: 'Найди 3 реликвии в землекопе', goal: 3, type: 'digRelics', rewardLeaves: 1000, rewardBonus: 0.1, completed: false },
+                { id: 'relic10', name: 'Охотник за сокровищами', desc: 'Найди 10 реликвий', goal: 10, type: 'digRelics', rewardLeaves: 3000, rewardBonus: 0.2, completed: false },
+                { id: 'perfect', name: 'Трудоголик', desc: 'Вскопай все клетки за одну игру в землекопе', goal: 1, type: 'perfectDig', rewardLeaves: 500, rewardBonus: 0, completed: false }
+            ];
+
+            function getBonusMultiplier() {
+                let bonus = 0;
+                achievements.forEach(a => a.completed && (bonus += a.rewardBonus || 0));
+                return 1 + bonus;
+            }
+
+            function getTotalMultiplier() {
+                return (1 + clickMultiplierLevel) * prestigeMultiplier * getBonusMultiplier();
+            }
+
+            // Скины
+            const skins = [
+                { name: 'Исходное', price: 0, url: skinImages[0], rarity: 'common' },
+                { name: 'Осеннее', price: 500, url: skinImages[1], rarity: 'rare' },
+                { name: 'Сказочное', price: 1000, url: skinImages[2], rarity: 'rare' },
+                { name: 'Мистическое', price: 2000, url: skinImages[3], rarity: 'epic' },
+                { name: 'Золотое', price: 5000, url: skinImages[4], rarity: 'epic' },
+                { name: 'Радужное', price: 10000, url: skinImages[5], rarity: 'legendary' },
+                { name: 'Лунное', price: 15000, url: skinImages[6], rarity: 'legendary' }
+            ];
+
+            let ownedSkins = [0];
+            let currentSkinIndex = 0;
+            let autoClickInterval = null;
+            let lastDailyBonus = 0;
+
+            // ================== ЗАГРУЗКА / СОХРАНЕНИЕ ==================
+            function saveGame() {
+                const gameState = {
+                    leaves, totalLeavesEarned, clickCount, cloverFound,
+                    autoClickerLevel, cloverChanceLevel, clickMultiplierLevel, cloverMasterLevel, prestigeLevel,
+                    ownedSkins, currentSkinIndex,
+                    achievements: achievements.map(a => ({ id: a.id, completed: a.completed })),
+                    lastDailyBonus,
+                    totalDigLeaves, digRelicsFound
+                };
+                localStorage.setItem('treeClickerSave', JSON.stringify(gameState));
+            }
+
+            function loadGame() {
+                const saved = localStorage.getItem('treeClickerSave');
+                if (saved) {
+                    try {
+                        const data = JSON.parse(saved);
+                        leaves = data.leaves ?? 0;
+                        totalLeavesEarned = data.totalLeavesEarned ?? 0;
+                        clickCount = data.clickCount ?? 0;
+                        cloverFound = data.cloverFound ?? 0;
+                        autoClickerLevel = data.autoClickerLevel ?? 0;
+                        cloverChanceLevel = data.cloverChanceLevel ?? 0;
+                        clickMultiplierLevel = data.clickMultiplierLevel ?? 0;
+                        cloverMasterLevel = data.cloverMasterLevel ?? 0;
+                        prestigeLevel = data.prestigeLevel ?? 0;
+                        ownedSkins = data.ownedSkins ?? [0];
+                        currentSkinIndex = data.currentSkinIndex ?? 0;
+                        lastDailyBonus = data.lastDailyBonus ?? 0;
+                        totalDigLeaves = data.totalDigLeaves ?? 0;
+                        digRelicsFound = data.digRelicsFound ?? 0;
+
+                        if (data.achievements) {
+                            data.achievements.forEach(savedAch => {
+                                const ach = achievements.find(a => a.id === savedAch.id);
+                                if (ach) ach.completed = savedAch.completed;
+                            });
+                        }
+                    } catch (e) { console.warn("Ошибка загрузки"); }
+                }
+                if (!ownedSkins.includes(0)) ownedSkins.push(0);
+                prestigeMultiplier = 1 + prestigeLevel * 0.5;
+                applySkin(currentSkinIndex);
+            }
+
+            function applySkin(index) {
+                const treeImg = document.getElementById('treeImage');
+                if (index >= 0 && index < skins.length) {
+                    treeImg.src = skins[index].url;
+                    currentSkinIndex = index;
+                    treeImg.className = 'tree ' + 'rarity-' + skins[index].rarity;
+                } else {
+                    treeImg.src = skins[0].url;
+                    currentSkinIndex = 0;
+                    treeImg.className = 'tree rarity-common';
+                }
+            }
+
+            // ================== ОСНОВНЫЕ ФУНКЦИИ ==================
+            function getClickPower() { return getTotalMultiplier(); }
+            function getCloverChance() { return 2 + cloverChanceLevel; } // база 2%
+            function getCloverReward() { return (100 + 50 * cloverMasterLevel) * prestigeMultiplier * getBonusMultiplier(); }
+            function getAutoPrice() { return Math.floor(250 * Math.pow(1.5, autoClickerLevel)); }
+            function getChancePrice() { return Math.floor(200 * Math.pow(1.5, cloverChanceLevel)); }
+            function getMultiplierPrice() { return Math.floor(150 * Math.pow(1.4, clickMultiplierLevel)); }
+            function getCloverMasterPrice() { return Math.floor(400 * Math.pow(1.6, cloverMasterLevel)); }
+
+            function refreshUI() {
+                document.getElementById('leafCount').innerText = Math.floor(leaves);
+                document.getElementById('cloverCount').innerText = cloverFound;
+                document.getElementById('clickCount').innerText = clickCount;
+
+                document.getElementById('totalLeaves').innerText = Math.floor(totalLeavesEarned);
+                document.getElementById('totalClicks').innerText = clickCount;
+                document.getElementById('totalClovers').innerText = cloverFound;
+
+                document.getElementById('statAutoLevel').innerText = autoClickerLevel;
+                document.getElementById('statChance').innerText = getCloverChance() + '%';
+                document.getElementById('statMultiplier').innerText = getClickPower().toFixed(1);
+                document.getElementById('statCloverMaster').innerText = cloverMasterLevel;
+                document.getElementById('statCloverBonus').innerText = Math.floor(50 * cloverMasterLevel * prestigeMultiplier * getBonusMultiplier());
+                document.getElementById('prestigeLevel').innerText = prestigeLevel;
+                document.getElementById('prestigeBonus').innerText = prestigeMultiplier.toFixed(1);
+
+                const completedCount = achievements.filter(a => a.completed).length;
+                document.getElementById('achievementCount').innerText = completedCount;
+                document.getElementById('totalAchievements').innerText = achievements.length;
+
+                // магазин
+                document.getElementById('autoLevelShop').innerText = `Ур.${autoClickerLevel}`;
+                document.getElementById('autoPriceShop').innerText = getAutoPrice();
+                document.getElementById('chanceLevelShop').innerText = getCloverChance() + '%';
+                document.getElementById('chancePriceShop').innerText = getChancePrice();
+                document.getElementById('multiplierLevelShop').innerText = `x${getClickPower().toFixed(1)}`;
+                document.getElementById('multiplierPriceShop').innerText = getMultiplierPrice();
+                document.getElementById('cloverMasterLevelShop').innerText = `Ур.${cloverMasterLevel}`;
+                document.getElementById('cloverMasterPriceShop').innerText = getCloverMasterPrice();
+            }
+
+            function showToast(text, isSuccess = false) {
+                const toast = document.getElementById('toastMessage');
+                toast.textContent = text;
+                toast.style.background = isSuccess ? 'rgba(50, 80, 30, 0.95)' : 'rgba(80, 40, 20, 0.95)';
+                toast.classList.add('show');
+                // убираем через 4 секунды, но можно и раньше тапом
+                setTimeout(() => toast.classList.remove('show'), 4000);
+                toast.onclick = () => toast.classList.remove('show');
+            }
+
+            // ================== МИНИ-ИГРА ==================
+            const canvas = document.getElementById('digCanvas');
+            const ctx = canvas.getContext('2d');
+            const digEarnedSpan = document.getElementById('digEarned');
+            const digRemainingSpan = document.getElementById('digRemaining');
+            const shovelIcon = document.getElementById('shovelIcon');
+            const cooldownTimer = document.getElementById('cooldownTimer');
+            const digModal = document.getElementById('digModal');
+            const digOpenBtn = document.getElementById('digOpenBtn');
+
+            const COLS = 8, ROWS = 8;
+            const CELL_SIZE = canvas.width / COLS;
+            let grid = [];
+            let digTotal = 0;
+            let gameActive = false;
+            let cooldown = false;
+            let cooldownSeconds = 0;
+            let cooldownInterval = null;
+            let dragging = false;
+            let perfectFlag = false; // для отслеживания "все клетки за игру"
+            // переменные для точного перетаскивания
+            let dragOffsetX = 0, dragOffsetY = 0;
+
+            // Инициализация сетки
+            function initGrid() {
+                grid = [];
+                for (let r = 0; r < ROWS; r++) {
+                    grid[r] = [];
+                    for (let c = 0; c < COLS; c++) {
+                        grid[r][c] = true;
+                    }
+                }
+                digTotal = 0;
+                perfectFlag = true;
+                digEarnedSpan.innerText = digTotal;
+                digRemainingSpan.innerText = grid.flat().filter(v => v).length;
+                drawGrid();
+            }
+
+            function drawGrid() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        if (grid[r][c]) {
+                            ctx.fillStyle = '#8b5a2b';
+                            ctx.fillRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE-1, CELL_SIZE-1);
+                            ctx.fillStyle = '#6b4a2b';
+                            ctx.fillRect(c * CELL_SIZE+2, r * CELL_SIZE+2, CELL_SIZE-5, CELL_SIZE-5);
+                            ctx.fillStyle = '#a8753a';
+                            ctx.fillRect(c * CELL_SIZE+1, r * CELL_SIZE+1, 5, 5);
+                            ctx.fillStyle = '#5a3e1e';
+                            ctx.fillRect(c * CELL_SIZE+CELL_SIZE-8, r * CELL_SIZE+CELL_SIZE-8, 6, 6);
+                        } else {
+                            ctx.fillStyle = '#3a2a1a';
+                            ctx.fillRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE-1, CELL_SIZE-1);
+                        }
+                    }
+                }
+            }
+
+            function spawnFloatingText(text, x, y) {
+                const container = document.getElementById('floatingDigContainer');
+                const div = document.createElement('div');
+                div.style.position = 'absolute';
+                div.style.left = x + 'px';
+                div.style.top = y + 'px';
+                div.style.color = '#ffd700';
+                div.style.fontSize = '1.5rem';
+                div.style.fontWeight = 'bold';
+                div.style.textShadow = '2px 2px 0 #5b3e22';
+                div.style.whiteSpace = 'nowrap';
+                div.style.pointerEvents = 'none';
+                div.style.zIndex = '10001';
+                div.innerText = '+' + text;
+                container.appendChild(div);
+                setTimeout(() => div.remove(), 800);
+            }
+
+            function spawnDigParticle(x, y) {
+                const container = document.getElementById('floatingDigContainer');
+                const p = document.createElement('div');
+                p.className = 'dig-particle';
+                p.style.left = x + 'px';
+                p.style.top = y + 'px';
+                container.appendChild(p);
+                setTimeout(() => p.remove(), 600);
+            }
+
+            function tryDigAt(clientX, clientY) {
+                if (!gameActive || cooldown) return;
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                const canvasX = (clientX - rect.left) * scaleX;
+                const canvasY = (clientY - rect.top) * scaleY;
+                if (canvasX < 0 || canvasX >= canvas.width || canvasY < 0 || canvasY >= canvas.height) return;
+                const col = Math.floor(canvasX / CELL_SIZE);
+                const row = Math.floor(canvasY / CELL_SIZE);
+                if (!grid[row]?.[col]) return;
+
+                // Награда зависит от престижа
+                let baseReward = Math.floor(Math.random() * 50) + 1;
+                let reward = Math.floor(baseReward * (1 + 0.2 * prestigeLevel));
+                let isRelic = false;
+                if (Math.random() < 1/1500) {
+                    reward = 5000 * (1 + 0.2 * prestigeLevel);
+                    isRelic = true;
+                    digRelicsFound++;
+                    playSound(rareSound);
+                    showToast('💥 Древняя реликвия! +' + Math.floor(reward) + '🍃', true);
+                    flashScreen('red');
+                } else {
+                    playSound(clickSound);
+                }
+                vibrate();
+
+                grid[row][col] = false;
+                digTotal += reward;
+                totalDigLeaves += reward;
+                digEarnedSpan.innerText = Math.floor(digTotal);
+                digRemainingSpan.innerText = grid.flat().filter(v => v).length;
+                drawGrid();
+
+                const screenX = rect.left + col * CELL_SIZE * scaleX + CELL_SIZE * scaleX / 2;
+                const screenY = rect.top + row * CELL_SIZE * scaleY + CELL_SIZE * scaleY / 2;
+                spawnFloatingText(Math.floor(reward), screenX, screenY);
+                if (!isRelic) {
+                    for (let i=0; i<3; i++) {
+                        setTimeout(() => spawnDigParticle(screenX + (Math.random()-0.5)*20, screenY + (Math.random()-0.5)*20), i*50);
+                    }
+                }
+
+                // если всё вскопали
+                if (grid.flat().every(v => !v)) {
+                    if (perfectFlag) {
+                        // достижение "вскопать все клетки" уже выполнено в этой игре
+                        const ach = achievements.find(a => a.id === 'perfect');
+                        if (!ach.completed) {
+                            ach.completed = true;
+                            leaves += ach.rewardLeaves;
+                            showToast(`🏆 Достижение: ${ach.name} +${ach.rewardLeaves}🍃`, true);
+                            playSound(achievementSound);
+                            flashScreen('green');
+                        }
+                    }
+                    finishDigGame();
+                }
+            }
+
+            function finishDigGame() {
+                if (!gameActive) return;
+                gameActive = false;
+                leaves += digTotal;
+                totalLeavesEarned += digTotal;
+                refreshUI();
+                saveGame();
+                showToast(`⛏️ Добыто ${Math.floor(digTotal)}🍃`, true);
+                digModal.style.display = 'none';
+                startCooldown();
+                checkAchievements();
+            }
+
+            function startCooldown() {
+                cooldown = true;
+                cooldownSeconds = 30;
+                digOpenBtn.disabled = true;
+                digOpenBtn.innerText = '⏳ 30';
+                shovelIcon.classList.add('disabled');
+                if (cooldownInterval) clearInterval(cooldownInterval);
+                cooldownInterval = setInterval(() => {
+                    cooldownSeconds--;
+                    if (cooldownSeconds <= 0) {
+                        clearInterval(cooldownInterval);
+                        cooldown = false;
+                        digOpenBtn.disabled = false;
+                        digOpenBtn.innerText = '⛏️';
+                        shovelIcon.classList.remove('disabled');
+                    } else {
+                        digOpenBtn.innerText = `⏳ ${cooldownSeconds}`;
+                    }
+                }, 1000);
+            }
+
+            // ================== УЛУЧШЕННОЕ ПЕРЕТАСКИВАНИЕ ЛОПАТЫ ==================
+            function startDrag(clientX, clientY) {
+                if (cooldown) return;
+                if (!gameActive) {
+                    initGrid();
+                    gameActive = true;
+                }
+                dragging = true;
+
+                const rect = shovelIcon.getBoundingClientRect();
+                dragOffsetX = clientX - rect.left;
+                dragOffsetY = clientY - rect.top;
+
+                shovelIcon.style.position = 'fixed';   // было 'absolute' — главное изменение
+                shovelIcon.style.left = (clientX - dragOffsetX) + 'px';
+                shovelIcon.style.top = (clientY - dragOffsetY) + 'px';
+                shovelIcon.style.zIndex = '1001';
+            }
+
+            function moveDrag(clientX, clientY) {
+                if (!dragging || cooldown) return;
+                shovelIcon.style.left = (clientX - dragOffsetX) + 'px';
+                shovelIcon.style.top = (clientY - dragOffsetY) + 'px';
+                tryDigAt(clientX, clientY);
+            }
+
+            function endDrag() {
+                if (dragging) {
+                    dragging = false;
+                    shovelIcon.style.position = 'static';
+                    shovelIcon.style.left = 'auto';
+                    shovelIcon.style.top = 'auto';
+                }
+            }
+
+            // Touch-события
+            shovelIcon.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const touch = e.touches[0];
+                if (!touch) return;
+                startDrag(touch.clientX, touch.clientY);
+            }, { passive: false });
+
+            // Улучшенный обработчик touchmove — блокируем скролл только во время игры
+            document.addEventListener('touchmove', (e) => {
+                if (digModal.style.display !== 'flex') return; // разрешаем скролл вне игры
+                e.preventDefault();
+                const touch = e.touches[0];
+                if (!touch) return;
+                moveDrag(touch.clientX, touch.clientY);
+            }, { passive: false });
+
+            document.addEventListener('touchend', (e) => {
+                endDrag();
+            });
+
+            // Mouse-события (для ПК)
+            shovelIcon.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                startDrag(e.clientX, e.clientY);
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!dragging || cooldown) return;
+                if (e.buttons !== 1) { // если кнопка отпущена, завершаем
+                    endDrag();
+                    return;
+                }
+                e.preventDefault();
+                moveDrag(e.clientX, e.clientY);
+            });
+
+            document.addEventListener('mouseup', () => {
+                endDrag();
+            });
+
+            // Открытие модального окна мини-игры
+            digOpenBtn.addEventListener('click', () => {
+                if (cooldown) return;
+                initGrid();
+                gameActive = false; // игра начнётся после взятия лопаты
+                digModal.style.display = 'flex';
+            });
+
+            // Закрытие окна (крестик)
+            digModal.querySelector('.close').addEventListener('click', () => {
+                digModal.style.display = 'none';
+                if (gameActive) gameActive = false;
+            });
+
+            // ================== ДОСТИЖЕНИЯ ==================
+            function checkAchievements() {
+                let changed = false;
+                achievements.forEach(ach => {
+                    if (!ach.completed) {
+                        let value = 0;
+                        if (ach.type === 'totalLeaves') value = totalLeavesEarned;
+                        else if (ach.type === 'cloverFound') value = cloverFound;
+                        else if (ach.type === 'autoLevel') value = autoClickerLevel;
+                        else if (ach.type === 'multLevel') value = clickMultiplierLevel;
+                        else if (ach.type === 'totalDigLeaves') value = totalDigLeaves;
+                        else if (ach.type === 'digRelics') value = digRelicsFound;
+                        else if (ach.type === 'perfectDig') return;
+
+                        if (value >= ach.goal) {
+                            ach.completed = true;
+                            leaves += ach.rewardLeaves;
+                            showToast(`🏆 Достижение: ${ach.name} +${ach.rewardLeaves}🍃`, true);
+                            playSound(achievementSound);
+                            flashScreen('green');
+                            changed = true;
+                        }
+                    }
+                });
+                if (changed) {
+                    saveGame();
+                    refreshUI();
+                    renderAchievements();
+                }
+            }
+
+            function renderAchievements() {
+                const listDiv = document.getElementById('achievementsList');
+                if (!listDiv) return;
+                listDiv.innerHTML = '';
+                achievements.forEach(ach => {
+                    const div = document.createElement('div');
+                    div.style.margin = '10px 0';
+                    div.style.padding = '8px';
+                    div.style.background = ach.completed ? '#3f6e3f' : '#5e442a';
+                    div.style.borderRadius = '30px';
+                    div.style.border = '1px solid #b89a7a';
+                    div.innerHTML = `<strong>${ach.name}</strong> ${ach.completed ? '✅' : '🔒'}<br>${ach.desc} ${ach.completed ? '' : `(${ach.goal})`}<br>+${ach.rewardLeaves}🍃 ${ach.rewardBonus ? '+'+ach.rewardBonus+'x множитель' : ''}`;
+                    listDiv.appendChild(div);
+                });
+            }
+
+            // ================== КЛИК ПО ДЕРЕВУ ==================
+            function handleTreeClick(e) {
+                e.preventDefault();
+                vibrate();
+                playSound(clickSound);
+
+                let clientX, clientY;
+                if (e.touches) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+
+                const areaRect = document.getElementById('treeArea').getBoundingClientRect();
+                const offsetX = clientX - areaRect.left - 20;
+                const offsetY = clientY - areaRect.top - 30;
+
+                const power = getClickPower();
+                leaves += power;
+                totalLeavesEarned += power;
+                clickCount++;
+
+                spawnMultipleLeaves(offsetX, offsetY);
+                spawnPopup('+' + power.toFixed(0), false, offsetX, offsetY - 20);
+
+                if (Math.random() * 100 < getCloverChance()) {
+                    const reward = getCloverReward();
+                    leaves += reward;
+                    totalLeavesEarned += reward;
+                    cloverFound++;
+                    spawnPopup('🍀 +' + reward.toFixed(0), true, offsetX + 25, offsetY - 40);
+                    flashScreen('green');
+                }
+
+                refreshUI();
+                checkAchievements();
+                saveGame();
+            }
+
+            function spawnPopup(text, isClover, x, y) {
+                const container = document.getElementById('animation-container');
+                if (!container) return;
+                const pop = document.createElement('div');
+                pop.className = 'click-pop' + (isClover ? ' clover-pop' : '');
+                pop.innerText = text;
+                pop.style.left = x + 'px';
+                pop.style.top = y + 'px';
+                container.appendChild(pop);
+                setTimeout(() => pop.remove(), 700);
+            }
+
+            function spawnLeaf(x, y) {
+                const container = document.getElementById('animation-container');
+                if (!container) return;
+                const leaf = document.createElement('div');
+                leaf.className = 'leaf-pop';
+                leaf.style.left = x + 'px';
+                leaf.style.top = y + 'px';
+                container.appendChild(leaf);
+                setTimeout(() => leaf.remove(), 700);
+            }
+
+            function spawnMultipleLeaves(baseX, baseY) {
+                for (let i = 0; i < 3; i++) {
+                    setTimeout(() => {
+                        const offsetX = baseX + (Math.random() * 30 - 15);
+                        const offsetY = baseY + (Math.random() * 20 - 10);
+                        spawnLeaf(offsetX, offsetY);
+                    }, i * 50);
+                }
+            }
+
+            // ================== ПОКУПКИ ==================
+            function buyAutoClicker() {
+                const price = getAutoPrice();
+                if (leaves < price) { showToast('Не хватает листьев!'); return; }
+                leaves -= price;
+                autoClickerLevel++;
+                if (autoClickInterval) clearInterval(autoClickInterval);
+                autoClickInterval = setInterval(() => {
+                    leaves += autoClickerLevel * prestigeMultiplier * getBonusMultiplier();
+                    totalLeavesEarned += autoClickerLevel * prestigeMultiplier * getBonusMultiplier();
+                    refreshUI();
+                    checkAchievements();
+                }, 1000);
+                refreshUI();
+                checkAchievements();
+                saveGame();
+                playSound(buySound);
+                flashScreen('green');
+                showToast('✅ Автокликер улучшен!', true);
+            }
+
+            function buyCloverChance() {
+                const price = getChancePrice();
+                if (leaves < price) { showToast('Не хватает листьев!'); return; }
+                leaves -= price;
+                cloverChanceLevel++;
+                refreshUI(); checkAchievements(); saveGame(); playSound(buySound); flashScreen('green');
+                showToast('✅ Шанс клевера увеличен!', true);
+            }
+
+            function buyClickMultiplier() {
+                const price = getMultiplierPrice();
+                if (leaves < price) { showToast('Не хватает листьев!'); return; }
+                leaves -= price;
+                clickMultiplierLevel++;
+                refreshUI(); checkAchievements(); saveGame(); playSound(buySound); flashScreen('green');
+                showToast('✅ Сила клика увеличена!', true);
+            }
+
+            function buyCloverMaster() {
+                const price = getCloverMasterPrice();
+                if (leaves < price) { showToast('Не хватает листьев!'); return; }
+                leaves -= price;
+                cloverMasterLevel++;
+                refreshUI(); checkAchievements(); saveGame(); playSound(buySound); flashScreen('green');
+                showToast('✅ Клевер-мастер улучшен!', true);
+            }
+
+            function buySkin(index) {
+                if (ownedSkins.includes(index)) return;
+                const price = skins[index].price;
+                if (leaves < price) { showToast('Не хватает листьев для скина!'); return; }
+                leaves -= price;
+                ownedSkins.push(index);
+                saveGame();
+                renderSkinShop();
+                refreshUI();
+                playSound(buySound);
+                flashScreen('green');
+                showToast(`✅ Скин "${skins[index].name}" куплен!`, true);
+            }
+
+            function selectSkin(index) {
+                if (!ownedSkins.includes(index)) return;
+                currentSkinIndex = index;
+                applySkin(index);
+                saveGame();
+                renderSkinShop();
+                showToast(`✨ Выбран скин "${skins[index].name}"`, true);
+            }
+
+            function renderSkinShop() {
+                const grid = document.getElementById('skinShopGrid');
+                if (!grid) return;
+                grid.innerHTML = '';
+                skins.forEach((skin, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'skin-card' + (idx === currentSkinIndex ? ' selected' : '');
+
+                    const img = document.createElement('img');
+                    img.src = skin.url;
+                    img.alt = skin.name;
+                    img.className = 'rarity-' + skin.rarity;
+                    img.onerror = () => { img.src = skins[0].url; };
+
+                    const nameSpan = document.createElement('div');
+                    nameSpan.className = 'skin-name';
+                    nameSpan.innerText = skin.name;
+
+                    const raritySpan = document.createElement('div');
+                    raritySpan.className = 'rarity-badge';
+                    raritySpan.innerText = skin.rarity;
+
+                    const statusSpan = document.createElement('div');
+                    statusSpan.className = 'status';
+                    if (ownedSkins.includes(idx)) {
+                        statusSpan.innerText = idx === currentSkinIndex ? '✅ Выбрано' : '🔓 Куплено';
+                    } else {
+                        statusSpan.innerText = '💰 Купить';
+                    }
+
+                    const priceSpan = document.createElement('div');
+                    priceSpan.className = 'skin-price';
+                    priceSpan.innerText = `🍃 ${skin.price}`;
+
+                    card.appendChild(img);
+                    card.appendChild(nameSpan);
+                    card.appendChild(raritySpan);
+                    if (!ownedSkins.includes(idx)) {
+                        card.appendChild(priceSpan);
+                    }
+                    card.appendChild(statusSpan);
+
+                    card.addEventListener('click', () => {
+                        if (ownedSkins.includes(idx)) {
+                            selectSkin(idx);
+                        } else {
+                            buySkin(idx);
+                        }
+                    });
+
+                    grid.appendChild(card);
+                });
+            }
+
+            function doPrestige() {
+                if (totalLeavesEarned < 50000) {
+                    showToast('Нужно 50 000 листьев для престижа!');
+                    return;
+                }
+                prestigeLevel++;
+                prestigeMultiplier = 1 + prestigeLevel * 0.5;
+                leaves = 0;
+                totalLeavesEarned = 0;
+                clickCount = 0;
+                cloverFound = 0;
+                autoClickerLevel = 0;
+                cloverChanceLevel = 0;
+                clickMultiplierLevel = 0;
+                cloverMasterLevel = 0;
+                if (autoClickInterval) clearInterval(autoClickInterval);
+                autoClickInterval = null;
+                leaves += 5000 * prestigeLevel;
+                showToast(`🌟 Престиж ${prestigeLevel}! Множитель x${prestigeMultiplier.toFixed(1)}`, true);
+                playSound(achievementSound);
+                flashScreen('purple');
+                saveGame();
+                refreshUI();
+                checkAchievements();
+            }
+
+            function claimDaily() {
+                leaves += 1000;
+                lastDailyBonus = Date.now();
+                showToast('☀️ +1000 листьев!', true);
+                document.getElementById('dailyBonusModal').style.display = 'none';
+                saveGame();
+                refreshUI();
+            }
+
+            function checkDailyBonus() {
+                const now = Date.now();
+                const oneDay = 24 * 60 * 60 * 1000;
+                if (now - lastDailyBonus > oneDay) {
+                    document.getElementById('dailyBonusMessage').innerText = 'Вы можете получить 1000 листьев!';
+                    document.getElementById('dailyBonusModal').style.display = 'flex';
+                }
+            }
+
+            // ================== НАСТРОЙКИ ==================
+            function updateSettingsUI() {
+                document.getElementById('settingsSoundToggle').innerText = soundEnabled ? '🔊 Звук: Вкл' : '🔇 Звук: Выкл';
+                document.getElementById('settingsMusicToggle').innerText = musicEnabled ? '🎵 Музыка: Вкл' : '🎵 Музыка: Выкл';
+                document.getElementById('settingsVibrateToggle').innerText = vibrateEnabled ? '📳 Вибрация: Вкл' : '📳 Вибрация: Выкл';
+            }
+
+            function toggleFullscreen() {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                } else {
+                    if (document.exitFullscreen) document.exitFullscreen();
+                }
+            }
+
+            function resetGame() {
+                localStorage.removeItem('treeClickerSave');
+                location.reload();
+            }
+
+            // ================== ПОДСКАЗКА ==================
+            function showWelcomeTooltip() {
+                if (!localStorage.getItem('welcomeShown')) {
+                    const tooltip = document.createElement('div');
+                    tooltip.className = 'tooltip';
+                    tooltip.innerText = '👆 Тапай по дереву, собирай листья!';
+                    document.body.appendChild(tooltip);
+                    setTimeout(() => tooltip.remove(), 3000);
+                    localStorage.setItem('welcomeShown', 'true');
+                }
+            }
+
+            // ================== ЧАСТИЦЫ ==================
+            function createParticles() {
+                const container = document.getElementById('particles');
+                for (let i = 0; i < 40; i++) {
+                    const p = document.createElement('div');
+                    p.className = 'particle';
+                    p.style.width = (Math.random() * 40 + 15) + 'px';
+                    p.style.height = p.style.width;
+                    p.style.left = Math.random() * 100 + '%';
+                    p.style.top = Math.random() * 100 + '%';
+                    p.style.animationDuration = (Math.random() * 25 + 20) + 's';
+                    p.style.animationDelay = Math.random() * 5 + 's';
+                    container.appendChild(p);
+                }
+            }
+
+            function createSparkles() {
+                const container = document.getElementById('sparkles');
+                for (let i = 0; i < 12; i++) {
+                    const s = document.createElement('div');
+                    s.className = 'sparkle';
+                    s.style.left = Math.random() * 100 + '%';
+                    s.style.top = Math.random() * 100 + '%';
+                    s.style.animationDelay = Math.random() * 2 + 's';
+                    container.appendChild(s);
+                }
+            }
+
+            // ================== ИНИЦИАЛИЗАЦИЯ ==================
+            window.addEventListener('load', () => {
+                createParticles();
+                createSparkles();
+                loadGame();
+
+                const tree = document.getElementById('treeImage');
+                tree.addEventListener('click', handleTreeClick);
+                tree.addEventListener('touchstart', handleTreeClick, { passive: false });
+
+                if (autoClickerLevel > 0) {
+                    autoClickInterval = setInterval(() => {
+                        leaves += autoClickerLevel * prestigeMultiplier * getBonusMultiplier();
+                        totalLeavesEarned += autoClickerLevel * prestigeMultiplier * getBonusMultiplier();
+                        refreshUI();
+                        checkAchievements();
+                    }, 1000);
+                }
+
+                // Кнопки модалок
+                document.getElementById('profileButton').addEventListener('click', () => {
+                    refreshUI();
+                    document.getElementById('profileModal').style.display = 'flex';
+                });
+                document.getElementById('shopButton').addEventListener('click', () => {
+                    renderSkinShop();
+                    refreshUI();
+                    document.getElementById('shopModal').style.display = 'flex';
+                });
+                document.getElementById('achievementsButton').addEventListener('click', () => {
+                    renderAchievements();
+                    document.getElementById('achievementsModal').style.display = 'flex';
+                });
+                document.getElementById('settingsButton').addEventListener('click', () => {
+                    updateSettingsUI();
+                    document.getElementById('settingsModal').style.display = 'flex';
+                });
+
+                document.getElementById('buyAutoBtn').addEventListener('click', buyAutoClicker);
+                document.getElementById('buyChanceBtn').addEventListener('click', buyCloverChance);
+                document.getElementById('buyMultiplierBtn').addEventListener('click', buyClickMultiplier);
+                document.getElementById('buyCloverMasterBtn').addEventListener('click', buyCloverMaster);
+                document.getElementById('prestigeButton').addEventListener('click', doPrestige);
+                document.getElementById('claimDailyBonus').addEventListener('click', claimDaily);
+
+                document.getElementById('settingsSoundToggle').addEventListener('click', () => {
+                    soundEnabled = !soundEnabled;
+                    localStorage.setItem('soundEnabled', soundEnabled);
+                    updateSettingsUI();
+                });
+                document.getElementById('settingsMusicToggle').addEventListener('click', () => {
+                    musicEnabled = !musicEnabled;
+                    localStorage.setItem('musicEnabled', musicEnabled);
+                    if (musicEnabled) playMusic(); else stopMusic();
+                    updateSettingsUI();
+                });
+                document.getElementById('settingsVibrateToggle').addEventListener('click', () => {
+                    vibrateEnabled = !vibrateEnabled;
+                    localStorage.setItem('vibrateEnabled', vibrateEnabled);
+                    updateSettingsUI();
+                });
+                document.getElementById('settingsFullscreen').addEventListener('click', toggleFullscreen);
+                document.getElementById('settingsReset').addEventListener('click', () => {
+                    document.getElementById('confirmResetModal').style.display = 'flex';
+                });
+                document.getElementById('helpButton').addEventListener('click', () => {
+                    document.getElementById('helpModal').style.display = 'flex';
+                });
+
+                document.getElementById('confirmResetYes').addEventListener('click', resetGame);
+                document.getElementById('confirmResetNo').addEventListener('click', () => {
+                    document.getElementById('confirmResetModal').style.display = 'none';
+                });
+
+                document.querySelectorAll('.close').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.target.closest('.modal').style.display = 'none';
+                    });
+                });
+                document.getElementById('closeProfile').addEventListener('click', () => document.getElementById('profileModal').style.display = 'none');
+                document.getElementById('closeShop').addEventListener('click', () => document.getElementById('shopModal').style.display = 'none');
+                document.getElementById('closeAchievements').addEventListener('click', () => document.getElementById('achievementsModal').style.display = 'none');
+                document.getElementById('closeSettings').addEventListener('click', () => document.getElementById('settingsModal').style.display = 'none');
+                document.getElementById('closeHelp').addEventListener('click', () => document.getElementById('helpModal').style.display = 'none');
+
+                window.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('modal')) e.target.style.display = 'none';
+                });
+
+                showWelcomeTooltip();
+                checkDailyBonus();
+
+                initGrid();
+                refreshUI();
+                saveGame();
+            });
+
+            window.addEventListener('beforeunload', () => {
+                if (autoClickInterval) clearInterval(autoClickInterval);
+                if (cooldownInterval) clearInterval(cooldownInterval);
+            });
+        })();
+    </script>
+</body>
+</html>
